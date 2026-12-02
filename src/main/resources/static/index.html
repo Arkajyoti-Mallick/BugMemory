@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BugMemory — Error &amp; Solution Knowledge Base</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    header h1 { margin: 0; font-size: 20px; color: var(--accent); }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; gap: 20px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, textarea, select {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 14px;
+    }
+    input, select { height: 38px; }
+    textarea { width: 100%; min-height: 76px; font-family: ui-monospace, Consolas, monospace; }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.small { padding: 5px 10px; font-size: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #334155;
+      margin-right: 6px;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: var(--green); }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+    .badge.crit { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+    .error-item {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+    pre {
+      background: #020617;
+      padding: 10px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BugMemory</h1>
+    <div id="userBar" class="row">
+      <span id="authStatus" class="muted">Not signed in</span>
+      <button id="logoutBtn" class="secondary small hidden" onclick="logout()">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="authCard" class="card">
+      <h2 style="margin-top:0">Sign In</h2>
+      <div class="row">
+        <input id="loginUser" placeholder="Username" value="demo" />
+        <input id="loginPass" type="password" placeholder="Password" value="demo1234" />
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="registerUser()">Register New Account</button>
+      </div>
+      <p id="authMsg" class="muted" style="margin-bottom:0"></p>
+    </section>
+
+    <div id="appArea" class="hidden">
+      <section class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h2 style="margin:0">Dashboard</h2>
+          <button class="secondary small" onclick="loadAll()">Refresh</button>
+        </div>
+        <div id="stats" class="grid-stats" style="margin-top:12px"></div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-top:0">TF-IDF Similarity Search</h2>
+        <div class="row">
+          <input id="searchQuery" style="flex:1;min-width:260px" placeholder="Paste error message, exception, or stack trace..." />
+          <button onclick="runSearch()">Search</button>
+          <button class="secondary" onclick="loadErrors()">Show All</button>
+        </div>
+        <div id="results"></div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-top:0">Log New Error</h2>
+        <div class="row" style="margin-bottom:10px">
+          <input id="errTitle" style="flex:2;min-width:220px" placeholder="Title (e.g. Connection timeout to Redis)" />
+          <input id="errLang" placeholder="Language (e.g. Java)" />
+          <input id="errFramework" placeholder="Framework (e.g. Spring Boot)" />
+          <select id="errSeverity">
+            <option value="LOW">LOW</option>
+            <option value="MEDIUM" selected>MEDIUM</option>
+            <option value="HIGH">HIGH</option>
+            <option value="CRITICAL">CRITICAL</option>
+          </select>
+        </div>
+        <textarea id="errMsg" placeholder="Full error message"></textarea>
+        <div class="row" style="margin-top:10px">
+          <input id="errTags" style="flex:1" placeholder="Comma-separated tags (e.g. jpa, hibernate)" />
+          <button onclick="createError()">Save Error</button>
+        </div>
+        <p id="createMsg" class="muted" style="margin-bottom:0"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let token = localStorage.getItem('bugmemory_token') || '';
+
+    function apiHeaders(extra = {}) {
+      return Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, extra);
+    }
+
+    async function init() {
+      if (!token) return;
+      const res = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+      if (res.ok) {
+        const user = await res.json();
+        setSignedIn(user.username);
+      } else {
+        logout();
+      }
+    }
+
+    function setSignedIn(username) {
+      document.getElementById('authCard').classList.add('hidden');
+      document.getElementById('appArea').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      document.getElementById('authStatus').textContent = 'Signed in as ' + username;
+      loadAll();
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('bugmemory_token');
+      document.getElementById('authCard').classList.remove('hidden');
+      document.getElementById('appArea').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('authStatus').textContent = 'Not signed in';
+    }
+
+    async function login() {
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        token = data.token;
+        localStorage.setItem('bugmemory_token', token);
+        setSignedIn(data.username);
+      } else {
+        document.getElementById('authMsg').textContent = data.message || 'Login failed';
+      }
+    }
+
+    async function registerUser() {
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const email = prompt('Enter email for ' + username + ':', username + '@bugmemory.local');
+      if (!email) return;
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        token = data.token;
+        localStorage.setItem('bugmemory_token', token);
+        setSignedIn(data.username);
+      } else {
+        document.getElementById('authMsg').textContent = data.message || 'Registration failed';
+      }
+    }
+
+    async function loadAll() {
+      await Promise.all([loadDashboard(), loadErrors()]);
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/dashboard', { headers: apiHeaders() });
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><div class="label">Total Errors</div><div class="val">${d.totalErrors}</div></div>
+        <div class="stat"><div class="label">Resolved</div><div class="val">${d.resolvedErrors} (${d.resolutionRatePercent}%)</div></div>
+        <div class="stat"><div class="label">Total Occurrences</div><div class="val">${d.totalOccurrences}</div></div>
+        <div class="stat"><div class="label">Verified Solutions</div><div class="val">${d.verifiedSolutions} / ${d.totalSolutions}</div></div>
+      `;
+    }
+
+    async function loadErrors() {
+      const res = await fetch('/api/errors', { headers: apiHeaders() });
+      if (!res.ok) return;
+      const items = await res.json();
+      renderErrorList(items.map(e => ({ error: e })));
+    }
+
+    async function runSearch() {
+      const query = document.getElementById('searchQuery').value.trim();
+      if (!query) return loadErrors();
+      const res = await fetch('/api/search?query=' + encodeURIComponent(query), { headers: apiHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      renderErrorList(data.results || []);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderErrorList(items) {
+      const container = document.getElementById('results');
+      if (!items.length) {
+        container.innerHTML = '<p class="muted">No matching errors found.</p>';
+        return;
+      }
+      container.innerHTML = items.map(item => {
+        const e = item.error;
+        const scoreBadge = item.similarityScore != null
+          ? `<span class="badge ok">Score ${(item.similarityScore * 100).toFixed(1)}%</span>` : '';
+        const statusBadge = e.resolved
+          ? '<span class="badge ok">RESOLVED</span>'
+          : '<span class="badge warn">OPEN</span>';
+        const sevClass = e.severity === 'CRITICAL' ? 'crit' : '';
+        const tags = (e.tags || []).map(t => `<span class="badge">#${esc(t)}</span>`).join('');
+        const sols = (e.solutions || []).map(s => `
+          <div style="margin-top:8px;padding-left:10px;border-left:2px solid var(--border)">
+            <div>${s.verified ? '<span class="badge ok">VERIFIED</span>' : ''} ${esc(s.description)}</div>
+            ${s.codeSnippet ? `<pre>${esc(s.codeSnippet)}</pre>` : ''}
+            <div class="row">
+              <button class="secondary small" onclick="upvoteSolution(${s.id})">Upvote (${s.upvotes})</button>
+              ${!s.verified ? `<button class="small" onclick="verifySolution(${s.id})">Verify</button>` : ''}
+            </div>
+          </div>
+        `).join('');
+        return `
+          <div class="error-item">
+            <div class="row" style="justify-content:space-between">
+              <strong>${esc(e.title)}</strong>
+              <div>${scoreBadge}${statusBadge}<span class="badge ${sevClass}">${esc(e.severity)}</span></div>
+            </div>
+            <pre>${esc(e.errorMessage)}</pre>
+            <div class="muted">${esc(e.language || '')} ${esc(e.framework || '')} · Occurrences: ${e.occurrenceCount}</div>
+            <div style="margin-top:6px">${tags}</div>
+            ${sols}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function createError() {
+      const title = document.getElementById('errTitle').value.trim();
+      const errorMessage = document.getElementById('errMsg').value.trim();
+      const language = document.getElementById('errLang').value.trim();
+      const framework = document.getElementById('errFramework').value.trim();
+      const severity = document.getElementById('errSeverity').value;
+      const tags = document.getElementById('errTags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/errors', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({ title, errorMessage, language, framework, severity, tags })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('errTitle').value = '';
+        document.getElementById('errMsg').value = '';
+        document.getElementById('createMsg').textContent = 'Saved error #' + data.id;
+        loadAll();
+      } else {
+        document.getElementById('createMsg').textContent = data.message || 'Failed to save error';
+      }
+    }
+
+    async function upvoteSolution(id) {
+      await fetch('/api/errors/solutions/' + id + '/upvote', { method: 'POST', headers: apiHeaders() });
+      loadAll();
+    }
+
+    async function verifySolution(id) {
+      await fetch('/api/errors/solutions/' + id + '/verify', { method: 'PATCH', headers: apiHeaders() });
+      loadAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
